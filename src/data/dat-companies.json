@@ -1,0 +1,95 @@
+{
+  "_readme": "Digital Asset Treasury companies. No free API publishes corporate crypto holdings, so this file is maintained by hand. Update 'coinAmount' and 'asOf' when a company files or announces a purchase; the dashboard reads live share prices from Nasdaq and computes mNAV against these figures. Figures below are approximate and WILL be stale - the UI flags their age. 'treasuryPureplay' marks companies whose crypto stack dominates their balance sheet; mNAV is only shown for those, since for a company like Tesla it is meaningless.",
+  "companies": [
+    {
+      "ticker": "MSTR",
+      "name": "Strategy (MicroStrategy)",
+      "asset": "BTC",
+      "coinAmount": 471107,
+      "sharesOutstanding": 283000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "MARA",
+      "name": "MARA Holdings",
+      "asset": "BTC",
+      "coinAmount": 44893,
+      "sharesOutstanding": 351000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "RIOT",
+      "name": "Riot Platforms",
+      "asset": "BTC",
+      "coinAmount": 16728,
+      "sharesOutstanding": 350000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "CLSK",
+      "name": "CleanSpark",
+      "asset": "BTC",
+      "coinAmount": 12000,
+      "sharesOutstanding": 285000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "TSLA",
+      "name": "Tesla",
+      "asset": "BTC",
+      "coinAmount": 11509,
+      "sharesOutstanding": 3220000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": false
+    },
+    {
+      "ticker": "COIN",
+      "name": "Coinbase",
+      "asset": "BTC",
+      "coinAmount": 9267,
+      "sharesOutstanding": 254000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": false
+    },
+    {
+      "ticker": "SMLR",
+      "name": "Semler Scientific",
+      "asset": "BTC",
+      "coinAmount": 3808,
+      "sharesOutstanding": 13500000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "SBET",
+      "name": "SharpLink Gaming",
+      "asset": "ETH",
+      "coinAmount": 360000,
+      "sharesOutstanding": 88000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    },
+    {
+      "ticker": "BMNR",
+      "name": "BitMine Immersion",
+      "asset": "ETH",
+      "coinAmount": 300000,
+      "sharesOutstanding": 130000000,
+      "asOf": "2026-01-15",
+      "verified": false,
+      "treasuryPureplay": true
+    }
+  ]
+}

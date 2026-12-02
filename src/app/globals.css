@@ -1,0 +1,326 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #f4f4f5;
+  --panel: #ffffff;
+  --panel-alt: #fafafb;
+  --border: #e4e4e8;
+  --border-strong: #cfcfd6;
+  --text: #17171a;
+  --muted: #55555f;
+  --faint: #6f6f7a;
+
+  /* Burnt rather than bright: #e2620a was 3.19:1 on this ground, which fails AA for
+     the tab labels and badges it is used on. This reaches 4.66:1 and stays orange. */
+  --accent: #b84d06;
+  --accent-hover: #9c4104;
+  --accent-soft: rgba(184, 77, 6, 0.1);
+  --accent-line: rgba(184, 77, 6, 0.35);
+
+  --pos: #0f9960;
+  --neg: #d63c3c;
+  --pos-soft: rgba(15, 153, 96, 0.12);
+  --neg-soft: rgba(214, 60, 60, 0.12);
+
+  /* The cool end of a diverging scale, paired with --accent as the warm end. */
+  --cool: #2563eb;
+
+  --grid: rgba(0, 0, 0, 0.06);
+  /* The spine: the hairline the page hangs off, and the tick that marks a section. */
+  --spine: rgba(0, 0, 0, 0.16);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  /* Glass controls: fill, the selected pane, the bright rim, the soft drop under a pane,
+     and a firmer drop that lifts the selected pane off its well. */
+  --glass: linear-gradient(to bottom, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35));
+  --glass-on: linear-gradient(to bottom, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.7));
+  --glass-hover: rgba(0, 0, 0, 0.04);
+  --glass-track: rgba(0, 0, 0, 0.05);
+  --glass-edge: rgba(0, 0, 0, 0.09);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(0, 0, 0, 0.04);
+  --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --glass-on-drop: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.08);
+  /* The lift under a raised tile, and the pressed-in well a pill track sits in. */
+  --bubble-lift: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --bubble-well: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* The faint edge on the card under the pointer. */
+  --glow: 0 0 0 1px var(--accent-line), 0 0 18px -6px var(--accent-line);
+}
+
+[data-theme="dark"] {
+  /* Deeper than the panels sitting on it, so an enclosure reads without a heavy border. */
+  --bg: #08080a;
+  --panel: #121215;
+  --panel-alt: #17171b;
+  --border: #24242a;
+  --border-strong: #38383f;
+  --text: #e9e9ec;
+  --muted: #8b8b97;
+  --faint: #818190;
+
+  --accent: #ff7a18;
+  --accent-hover: #ff9040;
+  --accent-soft: rgba(255, 122, 24, 0.12);
+  --accent-line: rgba(255, 122, 24, 0.4);
+
+  --pos: #2fbe7e;
+  --neg: #f0616d;
+  --pos-soft: rgba(47, 190, 126, 0.14);
+  --neg-soft: rgba(240, 97, 109, 0.14);
+
+  --cool: #60a5fa;
+
+  --grid: rgba(255, 255, 255, 0.05);
+  --spine: rgba(255, 255, 255, 0.2);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --glass: linear-gradient(to bottom, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  --glass-on: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
+  --glass-hover: rgba(255, 255, 255, 0.06);
+  --glass-track: rgba(255, 255, 255, 0.04);
+  --glass-edge: rgba(255, 255, 255, 0.12);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.3);
+  --glass-drop: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --glass-on-drop: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --bubble-lift: 0 1px 2px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --bubble-well: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --glow: 0 0 0 1px var(--accent-line), 0 0 22px -6px var(--accent-line);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-alt: var(--panel-alt);
+  --color-border-base: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text-base: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg-soft: var(--neg-soft);
+  --font-sans: var(--font-sans-face);
+  --font-mono: var(--font-mono-face);
+}
+
+html {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans-face), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Jump-menu targets land below the sticky header, with room for the section rule above. */
+[id^="jump-"] {
+  scroll-margin-top: 8.5rem;
+}
+
+/* Numeric columns must stay vertically aligned as values tick. */
+.tnum {
+  font-family: var(--font-mono-face), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--faint);
+}
+
+/* Glass controls (ui-ux.md): every small button is a frosted pane, blurring what sits
+   behind it, with a bright top rim and a soft drop. `.bubble-track` is the frosted well
+   a group of them sits in; `.bubble-on` is the selected one, a brighter, clearer pane.
+   No accent here: the owner wanted the buttons neutral. In the components layer so a
+   Tailwind utility on the same element still wins. */
+@layer components {
+  .bubble {
+    border-radius: 9999px;
+    border: 1px solid var(--glass-edge);
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+    box-shadow: var(--glass-rim), var(--glass-drop);
+    transition: color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.08s;
+  }
+  .bubble:hover {
+    background-color: var(--glass-hover);
+  }
+  .bubble:active {
+    transform: translateY(1px) scale(0.97);
+  }
+  .bubble-track {
+    border-radius: 9999px;
+    border: 1px solid var(--glass-edge);
+    background: var(--glass-track);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+    box-shadow: var(--glass-rim);
+  }
+  .bubble-track > button {
+    border-radius: 9999px;
+    transition: color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.08s;
+  }
+  .bubble-track > button:not(.bubble-on):hover {
+    background-color: var(--glass-hover);
+  }
+  .bubble-track > button:active {
+    transform: scale(0.96);
+  }
+  .bubble-on,
+  .bubble-on:hover {
+    background: var(--glass-on);
+    color: var(--text);
+    box-shadow: var(--glass-rim), var(--glass-on-drop);
+  }
+}
+/* Outside the layer on purpose: the selected item is bold even where the element
+   carries a `font-medium` utility for its unselected state. */
+.bubble-on {
+  font-weight: 600;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel-alt);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--grid), transparent);
+  animation: shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
+
+/* A price that just ticked tints toward its direction, then settles (ui/Live.tsx). */
+@keyframes flash-up {
+  from {
+    color: var(--pos);
+    background-color: var(--pos-soft);
+  }
+}
+@keyframes flash-down {
+  from {
+    color: var(--neg);
+    background-color: var(--neg-soft);
+  }
+}
+.flash-up,
+.flash-down {
+  border-radius: 3px;
+}
+.flash-up {
+  animation: flash-up 1.2s ease-out;
+}
+.flash-down {
+  animation: flash-down 1.2s ease-out;
+}
+
+/* The header ticker: two copies of the strip in a row, slid exactly one copy's
+   width so the loop has no seam. Hovering pauses it so a price can be read. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee {
+  animation: marquee 60s linear infinite;
+}
+.marquee:hover {
+  animation-play-state: paused;
+}
+
+/* The card under the pointer gets a faint accent edge. */
+.card-glow {
+  transition: box-shadow 0.2s;
+}
+.card-glow:hover {
+  box-shadow: var(--glow);
+}
+
+/* The logo's hover burst (shell/Logo.tsx): the outer hexes fly out along their own
+   direction and spin, then spring back; the centre swells; the ring gives a pulse. */
+.logo-hex,
+.logo-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes logo-burst {
+  35% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(var(--scale));
+    opacity: 0.75;
+  }
+}
+@keyframes logo-pulse {
+  35% {
+    transform: scale(1.08);
+  }
+}
+.logo-burst .logo-hex {
+  animation: logo-burst 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.logo-burst .logo-ring {
+  animation: logo-pulse 0.9s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-burst .logo-hex,
+  .logo-burst .logo-ring,
+  .flash-up,
+  .flash-down,
+  .marquee {
+    animation: none;
+  }
+}
+
+/* The drifting line-work under the Crypto tab's wrap-up. Each path holds two identical
+   tiles of its wave, so translating exactly one tile loops with no visible seam. It is
+   decoration and carries no data, which is why it is the first thing reduced motion
+   switches off entirely. */
+@keyframes drift {
+  to {
+    transform: translateX(-1200px);
+  }
+}
+.wrap-drift {
+  animation: drift linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap-drift {
+    animation: none;
+  }
+}
