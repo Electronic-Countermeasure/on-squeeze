@@ -61,12 +61,17 @@ export async function GET(req: Request) {
   const days = RANGE_DAYS[range] ?? 183;
 
   try {
+    // Currencies stay outside the 15-minute cache below: the ECB rates have their own
+    // (an hour, last good set kept through an outage), so a cold failure is retried on
+    // the next request instead of showing blank tiles for 15 minutes.
+    const fx = Promise.all([
+      usdPair("JPY", days).catch(() => null),
+      dollarIndex(days).catch(() => null),
+      eurUsd(days).catch(() => null),
+      usdPair("CNY", days).catch(() => null),
+    ]);
     const data = await cached(`macro:overview:${range}`, 900, async () => {
-      const [jpy, cny, eur, dxy, curve, vix, spx, commodities] = await Promise.all([
-        usdPair("JPY", days).catch(() => null),
-        usdPair("CNY", days).catch(() => null),
-        eurUsd(days).catch(() => null),
-        dollarIndex(days).catch(() => null),
+      const [curve, vix, spx, commodities] = await Promise.all([
         treasuryCurve(range === "5y" ? 6 : 2).catch(() => []),
         cboeIndex("VIX", days).catch(() => null),
         cboeIndex("SPX", days).catch(() => null),
@@ -93,12 +98,6 @@ export async function GET(req: Request) {
         toItem(label, note, fromCandles(label, tenorSeries(trimmed, tenor)), tenor);
 
       return {
-        fx: [
-          toItem("USD/JPY", "Yen carry funding cost", jpy),
-          toItem("DXY", "Dollar index, reconstructed from ECB rates", dxy),
-          toItem("EUR/USD", "ECB reference rate", eur),
-          toItem("USD/CNY", "ECB reference rate", cny),
-        ],
         rates: [
           yieldItem("10 Yr", "US 10Y", "Benchmark long rate"),
           yieldItem("5 Yr", "US 5Y", "Belly of the curve"),
@@ -121,7 +120,19 @@ export async function GET(req: Request) {
       };
     });
 
-    return ok(data, 900);
+    const [jpy, dxy, eur, cny] = await fx;
+    return ok(
+      {
+        ...data,
+        fx: [
+          toItem("USD/JPY", "Yen carry funding cost", jpy),
+          toItem("DXY", "Dollar index, reconstructed from ECB rates", dxy),
+          toItem("EUR/USD", "ECB reference rate", eur),
+          toItem("USD/CNY", "ECB reference rate", cny),
+        ],
+      },
+      900,
+    );
   } catch (e) {
     return fail(e);
   }

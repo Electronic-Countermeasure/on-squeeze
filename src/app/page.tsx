@@ -109,7 +109,7 @@ export default function Home() {
 
       <footer className="mx-auto max-w-[1800px] px-4 pb-8 pt-2 text-[10.5px] leading-relaxed text-[var(--muted)]">
         <div className="border-l border-[var(--spine)] pl-4 md:pl-6">
-        Data: Binance · Bybit · OKX · Deribit · DefiLlama · CoinGecko · Nasdaq · CBOE · US Treasury · ECB · US BLS. Public endpoints,
+        Data: Binance · Bybit · OKX · Deribit · DefiLlama · CoinGecko · Nasdaq · CBOE · US Treasury · ECB · US BLS · NY Fed · Kalshi. Public endpoints,
         cached server-side. Liquidation clusters, dealer hedging and ETF flows are modelled estimates, not exchange-reported
           figures — see each card&apos;s info button. Trade setups on the Mechanics tab are fixed rules that have not been
           tested against history. Not investment advice.

@@ -5,7 +5,9 @@ import useSWR from "swr";
 type Envelope<T> = { ok: true; data: T; fetchedAt: number } | { ok: false; error: string; fetchedAt: number };
 
 async function fetcher<T>(url: string): Promise<Envelope<T>> {
-  const res = await fetch(url);
+  // no-store: the browser would otherwise answer from its own copy, one response behind
+  // (the server sends s-maxage / stale-while-revalidate). The server cache still protects the upstreams.
+  const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
 }

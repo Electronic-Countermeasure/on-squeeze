@@ -4,6 +4,7 @@ import { dvol, gex } from "@/lib/sources/deribit";
 import { historicalTvl, feesOverview } from "@/lib/sources/llama";
 import { categories, global } from "@/lib/sources/coingecko";
 import { blsSeries } from "@/lib/sources/macro";
+import { fedOdds } from "@/lib/sources/fed";
 import { cboeIndex, dollarIndex, tenorSeries, treasuryCurve, usdPair } from "@/lib/sources/markets";
 import { ordinal } from "@/lib/format";
 
@@ -32,7 +33,7 @@ const usd = (n: number) => {
 export async function GET() {
   try {
     const data = await cached("brief", 300, async () => {
-      const [tvl, fees, funding, oi, vol, gexData, sectors, glob, jpy, dxy, curve, vix, spx, cpi] =
+      const [tvl, fees, funding, oi, vol, gexData, sectors, glob, jpy, dxy, curve, vix, spx, cpi, fed] =
         await Promise.all([
           historicalTvl().catch(() => null),
           feesOverview().catch(() => null),
@@ -48,6 +49,7 @@ export async function GET() {
           cboeIndex("VIX", 40).catch(() => null),
           cboeIndex("SPX", 40).catch(() => null),
           blsSeries("cpi").catch(() => null),
+          fedOdds(1).catch(() => null),
         ]);
 
       const bullets: Bullet[] = [];
@@ -234,6 +236,34 @@ export async function GET() {
             detail: `Month-over-month ${latest.mom != null ? pct(latest.mom, 2) : "n/a"}. Hot inflation keeps the Fed restrictive, which drains liquidity from risk assets. Source: BLS.`,
           });
         }
+      }
+
+      const next = fed?.meetings[0];
+      // No line when the next meeting is too thinly traded to read (`best` null).
+      if (fed && next?.best) {
+        const top = next.best;
+        const today = fed.today;
+        const day = new Date(next.date).toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          timeZone: "America/New_York",
+        });
+        // A move size only when the likeliest outcome is one exact range and today's range is known.
+        const single = Math.abs(top.to! - top.from! - 0.25) < 1e-6;
+        const move = today && single ? Math.round((top.to! - today.upper) * 100) / 100 : null;
+        const what =
+          move == null
+            ? `the rate landing in ${top.label}`
+            : move === 0
+              ? `no change, at ${top.label}`
+              : `a ${Math.abs(move).toFixed(2)}-point ${move > 0 ? "hike" : "cut"}, to ${top.label}`;
+        bullets.push({
+          category: "macro",
+          tone: top.p < 0.6 ? "warning" : move == null || move === 0 ? "neutral" : move > 0 ? "bearish" : "bullish",
+          headline: `Fed decides ${day}: ${(top.p * 100).toFixed(0)}% odds of ${what}`,
+          detail: `${top.prev != null ? `Yesterday ${(top.prev * 100).toFixed(0)}%. ` : ""}${today ? `Today's range ${today.lower.toFixed(2)}–${today.upper.toFixed(2)}%. ` : ""}A hike tightens money and usually weighs on crypto, a cut does the opposite; a move the market already expects matters less than a surprise. Odds from Kalshi, a real-money prediction market, not CME FedWatch.`,
+        });
       }
 
       const order = { warning: 0, bearish: 1, bullish: 2, neutral: 3 } as const;

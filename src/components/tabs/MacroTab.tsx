@@ -28,6 +28,200 @@ type Cpi = {
   unemploymentHeadline: { label: string; value: number } | null;
 };
 
+type FedRange = { label: string; from: number | null; to: number | null; p: number; prev: number | null };
+type FedSplit = { lower: number; same: number; higher: number };
+type Fed = {
+  today: { lower: number; upper: number; source: string; asOf: number } | null;
+  meetings: {
+    ticker: string;
+    date: number;
+    ranges: FedRange[];
+    /** Null when the meeting is too thinly traded to read. */
+    best: FedRange | null;
+    vsToday: FedSplit | null;
+  }[];
+};
+
+// Rounded to the tenth of a point shown, so 0.0099999… is "1.0%" everywhere, and no change reads 0.0, not +0.0.
+const tenths = (p: number) => Math.round(p * 1000);
+const odds = (p: number) => `${(tenths(p) / 10).toFixed(1)}%`;
+const sinceYesterday = (now: number, prev: number | null) => {
+  if (prev == null) return "—";
+  const d = tenths(now) - tenths(prev);
+  return `${d > 0 ? "+" : d < 0 ? "−" : ""}${(Math.abs(d) / 10).toFixed(1)}`;
+};
+// Decisions land at 2pm New York time, so the day is read there, not on the viewer's clock.
+const meetingDay = (t: number, opts: Intl.DateTimeFormatOptions) =>
+  new Date(t).toLocaleDateString("en-GB", { ...opts, timeZone: "America/New_York" });
+const THIN = "Too thinly traded to read yet";
+
+function moveTag(r: FedRange, upper: number | undefined) {
+  if (upper == null || r.from == null || r.to == null || Math.abs(r.to - r.from - 0.25) > 1e-6) return null;
+  const d = Math.round((r.to - upper) * 100) / 100;
+  return d === 0 ? "hold" : `${d > 0 ? "hike" : "cut"} ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(2)}`;
+}
+
+const HEAD = "text-[10.5px] font-medium uppercase tracking-wider text-[var(--faint)]";
+
+function FedOddsCard() {
+  const fed = useApi<Fed>("/api/macro/fed-odds", 300_000);
+  const today = fed.data?.today ?? null;
+  const next = fed.data?.meetings[0];
+  const top = next?.best ?? null;
+  // Steps under 1% are mostly the spread between buy and sell offers, not a view.
+  const shown = next && top ? next.ranges.filter((r) => tenths(r.p) >= 10 || tenths(r.prev ?? 0) >= 10) : [];
+  const hidden = next && shown.length ? next.ranges.filter((r) => !shown.includes(r)).reduce((a, r) => a + r.p, 0) : 0;
+  const todayText = today
+    ? `${today.lower.toFixed(2)}–${today.upper.toFixed(2)}% (${
+        today.source === "Fed decision"
+          ? `set at the ${meetingDay(today.asOf, { day: "numeric", month: "short" })} meeting`
+          : // The report's date is a bare day, parsed as UTC midnight.
+            `New York Fed, ${new Date(today.asOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`
+      })`
+    : null;
+
+  return (
+    <Card
+      title="Fed rate odds"
+      subtitle={
+        next
+          ? `Next decision ${meetingDay(next.date, { weekday: "short", day: "numeric", month: "short" })} · Kalshi prediction market`
+          : "Kalshi prediction market"
+      }
+      info={
+        <>
+          <p>
+            The odds traders give for where the Federal Reserve sets its interest rate at each upcoming meeting — the
+            question CME&apos;s FedWatch tool answers.
+          </p>
+          <p>
+            <strong className="text-[var(--text)]">Source: Kalshi</strong>, a regulated US prediction market where people
+            bet real money on the Fed&apos;s rate. A price of 97¢ means the market puts that outcome at about 97%. These
+            are Kalshi&apos;s odds, not CME&apos;s: FedWatch works its numbers out from interest-rate futures, and CME
+            blocks automated access. Both price the same question, but they are different markets and can differ.
+          </p>
+          <p>
+            Kalshi asks &quot;will the top of the range be above X%?&quot; at each quarter-point step; the gap between
+            neighbouring prices is the chance of the range between them. Each price is the midpoint between the best offer
+            to buy and to sell; where neighbouring steps are priced out of order, they are averaged together.
+          </p>
+          <p>
+            A step whose buy and sell offers are more than 20¢ apart is barely trading, so it is left out and the ranges
+            either side of it merge. That is why a later meeting can show a half-point range such as 4.25–4.75%: its odds
+            look higher partly because the range is wider. Where too few steps are trading to place the likeliest range,
+            the meeting reads &quot;{THIN}&quot;. Meetings further out trade less, so their odds are rougher.
+          </p>
+          <p>
+            A hike tightens money and usually weighs on crypto; a cut does the opposite. A move the market already expects
+            matters less than a surprise.
+          </p>
+          <p className="text-[var(--faint)]">
+            Today&apos;s range comes from the New York Fed&apos;s daily rate report, or from the latest Fed decision when
+            that is newer (the report runs a day or two behind). &quot;vs yesterday&quot; is the change in percentage
+            points since Kalshi&apos;s prices a day ago. Market prices, not a model.
+          </p>
+        </>
+      }
+      note={
+        !fed.data
+          ? undefined
+          : todayText
+            ? `Today's range: ${todayText}.`
+            : "Today's range is not known right now (a decision may be settling), so moves are not labelled."
+      }
+    >
+      {fed.isLoading && <Skeleton className="h-[220px] w-full" />}
+      {fed.error && !fed.data && <ErrorState message={fed.error} onRetry={fed.refresh} />}
+      {next && fed.data && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="xl:col-span-5">
+            <div className={clsx(HEAD, "grid grid-cols-[9rem_1fr_3.75rem_5.5rem] gap-3 pb-1.5")}>
+              <span>Target range</span>
+              <span />
+              <span className="text-right">Odds</span>
+              <span className="text-right">vs yesterday</span>
+            </div>
+            {shown.map((r) => {
+              const tag = moveTag(r, today?.upper);
+              return (
+                <div key={r.label} className="grid grid-cols-[9rem_1fr_3.75rem_5.5rem] items-center gap-3 py-1.5">
+                  <div className="min-w-0">
+                    <div className="tnum truncate text-[12px] text-[var(--text)]">{r.label}</div>
+                    {tag && <div className="text-[10.5px] text-[var(--faint)]">{tag}</div>}
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--border)]">
+                    <div
+                      className={clsx("h-full rounded-full", r.label === top?.label ? "bg-[var(--accent)]" : "bg-[var(--faint)]")}
+                      style={{ width: `${r.p * 100}%` }}
+                    />
+                  </div>
+                  <div className="tnum text-right text-[12px] font-semibold text-[var(--text)]">{odds(r.p)}</div>
+                  <div className="tnum text-right text-[11px] text-[var(--muted)]">{sinceYesterday(r.p, r.prev)}</div>
+                </div>
+              );
+            })}
+            {!top && <p className="py-6 text-center text-[12px] text-[var(--muted)]">{THIN}.</p>}
+            {hidden >= 0.0005 && (
+              <p className="mt-1.5 text-[10.5px] text-[var(--faint)]">Ranges under 1% not shown ({odds(hidden)} together).</p>
+            )}
+          </div>
+
+          <div className="xl:col-span-7">
+            <table className="w-full text-[12px]">
+              <thead>
+                <tr className={HEAD}>
+                  <th className="pb-1.5 text-left font-medium">Meeting</th>
+                  <th className="pb-1.5 text-left font-medium">Most likely range</th>
+                  <th className="pb-1.5 text-right font-medium">Odds</th>
+                  <th className="pb-1.5 text-right font-medium">vs yesterday</th>
+                  <th className="pb-1.5 text-right font-medium">Lower</th>
+                  <th className="pb-1.5 text-right font-medium">Same</th>
+                  <th className="pb-1.5 text-right font-medium">Higher</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fed.data.meetings.map((m) => {
+                  const best = m.best;
+                  const v = m.vsToday;
+                  const day = (
+                    <td className="py-1.5 text-[var(--muted)]">
+                      {meetingDay(m.date, { day: "numeric", month: "short", year: "numeric" })}
+                    </td>
+                  );
+                  if (!best) {
+                    return (
+                      <tr key={m.ticker} className="tnum border-t border-[var(--border)]">
+                        {day}
+                        <td colSpan={6} className="py-1.5 text-[11px] text-[var(--faint)]">
+                          {THIN}
+                        </td>
+                      </tr>
+                    );
+                  }
+                  return (
+                    <tr key={m.ticker} className="tnum border-t border-[var(--border)]">
+                      {day}
+                      <td className="py-1.5 text-[var(--text)]">{best.label}</td>
+                      <td className="py-1.5 text-right font-semibold text-[var(--accent)]">{odds(best.p)}</td>
+                      <td className="py-1.5 text-right text-[11px] text-[var(--muted)]">{sinceYesterday(best.p, best.prev)}</td>
+                      <td className="py-1.5 text-right text-[var(--text)]">{v ? odds(v.lower) : "—"}</td>
+                      <td className="py-1.5 text-right text-[var(--text)]">{v ? odds(v.same) : "—"}</td>
+                      <td className="py-1.5 text-right text-[var(--text)]">{v ? odds(v.higher) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--faint)]">
+              Lower, Same and Higher: the chance the rate after each meeting is below, at or above today&apos;s range.
+            </p>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 const RANGES = ["1mo", "6mo", "1y", "5y"] as const;
 
 const GROUP_INFO: Record<keyof Macro, { title: string; info: React.ReactNode }> = {
@@ -143,7 +337,7 @@ function InstrumentGrid({ items, onSelect, selected }: { items: Instrument[]; on
 
 export function MacroTab() {
   const [range, setRange] = useState<(typeof RANGES)[number]>("6mo");
-  const [focus, setFocus] = useState("JPY=X");
+  const [focus, setFocus] = useState("USD/JPY");
   const macro = useApi<Macro>(`/api/macro/overview?range=${range}`, 600_000);
   const cpi = useApi<Cpi>("/api/macro/cpi", 3_600_000);
 
@@ -174,6 +368,14 @@ export function MacroTab() {
           }
         >
           {macro.isLoading && <Skeleton className="h-[280px] w-full" />}
+          {focused?.missing && (
+            <ErrorState
+              message={`${focused.label} didn't load: ${
+                macro.data?.fx.includes(focused) ? "the European Central Bank's rate feed" : "its data feed"
+              } is having problems right now. Any tile below that loaded can still be charted.`}
+              onRetry={macro.refresh}
+            />
+          )}
           {focused && !focused.missing && (
             <>
               <div className="mb-3 grid grid-cols-3 gap-3">
@@ -251,6 +453,8 @@ export function MacroTab() {
           )}
         </Card>
       </div>
+
+      <FedOddsCard />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(GROUP_INFO) as (keyof Macro)[]).map((key) => (

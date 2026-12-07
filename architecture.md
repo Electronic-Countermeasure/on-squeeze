@@ -11,7 +11,7 @@ component --useApi/SWR--> /api/* route --cached(key, ttl)--> lib/sources/* --fet
 ```
 
 - `src/lib/http.ts` — `fetchJson` (20s timeout, browser UA), `cached` (in-memory TTL map, serves stale value on loader failure, deduplicates in-flight loads), `ok`/`fail` (response envelope), `settled` (drop failed venues from aggregates).
-- `src/lib/sources/` — one module per upstream family: `exchanges.ts` (Binance/Bybit/OKX, plus `binanceArchiveCsv` for Binance's public data archive), `deribit.ts`, `llama.ts` (DefiLlama), `coingecko.ts`, `markets.ts` (Nasdaq/CBOE/Treasury/ECB; Treasury from its yearly par-yield-curve archive CSVs), `macro.ts` (BLS; `blsPoints` drops unpublished months and takes every change against the month it names, by date — `scripts/bls-check.mts` is its self-check), `hyperliquid.ts` (live perp positions of the largest active traders, no key), `news.ts` (four crypto outlets' RSS feeds plus the market reaction to each story, no key).
+- `src/lib/sources/` — one module per upstream family: `exchanges.ts` (Binance/Bybit/OKX, plus `binanceArchiveCsv` for Binance's public data archive), `deribit.ts`, `llama.ts` (DefiLlama), `coingecko.ts`, `markets.ts` (Nasdaq/CBOE/Treasury/ECB; Treasury from its yearly par-yield-curve archive CSVs; every ECB currency in one request per window via `ecbRates`, cached `ecb:<days>` 3600s), `macro.ts` (BLS; `blsPoints` drops unpublished months and takes every change against the month it names, by date — `scripts/bls-check.mts` is its self-check), `hyperliquid.ts` (live perp positions of the largest active traders, no key), `news.ts` (four crypto outlets' RSS feeds plus the market reaction to each story, no key), `fed.ts` (Fed rate odds per FOMC meeting from Kalshi's prediction market, plus today's target range from the New York Fed's rate report or the last meeting Kalshi settled, whichever is newer; no key — `scripts/fed-check.mts` is its self-check).
 - `src/lib/liquidations.ts` — the liquidation heatmap model (not a fetcher).
 - `src/lib/funding.ts` — the blended funding board (`fundingBoard()`), behind the one `funding:agg` cache key. Lifted out of `/api/crypto/funding` when the watchlist needed the same numbers: two implementations of "what this coin pays" would eventually let the watchlist call a coin cheap that the funding card calls crowded, and sharing the key means the scan costs no extra upstream call.
 - `src/lib/watchlist.ts` — the watchlist's signal rules, pure functions over candles: a 12/25 EMA cross up and a 30-day high, each requiring volume. Measured, not modelled. `RULES` holds every threshold and the widget prints from it rather than restating the numbers in prose. `scripts/watchlist-check.mts` is its self-check.
@@ -30,6 +30,7 @@ component --useApi/SWR--> /api/* route --cached(key, ttl)--> lib/sources/* --fet
 - Response envelope: `{ ok: true, data, fetchedAt }` or `{ ok: false, error, fetchedAt }` — errors return HTTP 200 so SWR keeps polling instead of backing off.
 - Failure is soft at every layer: `cached()` serves the last good value, `settled()` drops a dead venue, widgets render `ErrorState` inside their Card. Nothing throws to the page.
 - All caching is in-memory per server process. A dev-server restart clears it; that's fine for a localhost tool. If deployment ever happens, this is the first thing that breaks.
+- The browser keeps no copy: `useApi` fetches with `cache: "no-store"`, because `ok()`'s `s-maxage` / `stale-while-revalidate` header made Chromium answer from its own copy, one response behind (a Retry after an outage showed the old error). The server cache alone protects the upstreams.
 
 ## Route map
 
@@ -37,7 +38,7 @@ Every API route, what feeds it, and who renders it. Add a row when you add a rou
 
 | Route | Sources | Rendered by |
 | --- | --- | --- |
-| `/api/brief` | exchanges, deribit, llama, coingecko, macro, markets (cached `brief` 300s; `blsSeries` under `bls:cpi` 6h) | `DailyBrief` |
+| `/api/brief` | exchanges, deribit, llama, coingecko, macro, markets, fed (cached `brief` 300s; `blsSeries` under `bls:cpi` 6h; `fedOdds` under `kalshi:fed` 300s and `nyfed:range` 3600s; ECB under `ecb:40` 3600s) | `DailyBrief` |
 | `/api/crypto/cvd` | exchanges `cvdSeries` | `crypto/Flows` |
 | `/api/crypto/dat` | markets + `data/dat-companies.json` (cached `dat` 900s) | `crypto/Institutional` |
 | `/api/crypto/dvol` | deribit `dvol` | `crypto/Derivatives` |
@@ -64,7 +65,8 @@ Every API route, what feeds it, and who renders it. Add a row when you add a rou
 | `/api/defi/revenue-growth` | llama `revenueGrowth` — `?kind=revenue\|holders`, one DefiLlama request per kind (cached `revenue-growth:{kind}` 600s) | `crypto/OnChain` `RisingRevenueCard` |
 | `/api/defi/tvl` | llama `historicalTvl`/`chainTvl`/`stablecoinSupply` | `crypto/OnChain` |
 | `/api/macro/cpi` | macro `blsSeries` (BLS; cached `macro:cpi` 6h over `bls:<kind>` 6h) | `tabs/MacroTab` |
-| `/api/macro/overview` | markets (ECB FX, Treasury curve, CBOE, Nasdaq) | `tabs/MacroTab` |
+| `/api/macro/fed-odds` | fed `fedOdds` — Kalshi KXFED events with nested markets, back 75 days so the last decided meeting comes too (one request, cached `kalshi:fed` 300s) + New York Fed EFFR report (cached `nyfed:range` 3600s, optional) | `tabs/MacroTab` (`FedOddsCard`) |
+| `/api/macro/overview` | markets (Treasury curve, CBOE, Nasdaq, cached `macro:overview:<range>` 900s; ECB FX read outside that cache from `ecb:<days>` 3600s) | `tabs/MacroTab` |
 | `/api/stocks/overview` | markets `cboeIndex`/`nasdaqBatch`/`nasdaqChart` | `tabs/StocksTab` |
 
 `crypto/Wrap` has no row of its own: it renders no route and adds no request. It calls `useApi` on eighteen of the rows above using character-for-character the same URL and refresh interval as the widget's DEFAULT view — seventeen for the readings it weighs, plus `/api/crypto/watchlist` for its level alone, which is not a reading and never reaches `collect()`, so SWR hands both hooks one request and one cached answer — verified in the network panel, where each route still appears once per render pass. Change a widget's default URL without changing its twin in `crypto/Wrap` and the tab starts fetching that route twice.

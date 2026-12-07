@@ -56,7 +56,8 @@ the book refills, whether the effects multiply), gives a verdict on whether that
 says separately whether it makes moves disproportionately bigger.
 
 **Macro** — USD/JPY and the yen carry trade, a reconstructed dollar index, the US Treasury curve,
-VIX, S&P 500, credit and commodity proxies, plus CPI, core CPI and unemployment from the BLS.
+VIX, S&P 500, credit and commodity proxies, CPI, core CPI and unemployment from the BLS, and
+FedWatch-style odds for the Fed's target rate at the next six meetings, from Kalshi's prediction market.
 
 ## Where the data comes from
 
@@ -77,6 +78,8 @@ anything:
 | US Treasury | daily par yield curve |
 | ECB | FX reference rates (USD/JPY, EUR/USD, dollar index) |
 | US BLS | CPI, core CPI, unemployment |
+| Kalshi | Fed rate odds per meeting (prediction market prices, not CME FedWatch) |
+| New York Fed | today's Fed target range |
 
 ## Things that are modelled, not measured
 

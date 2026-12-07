@@ -41,7 +41,9 @@ export async function cached<T>(key: string, ttlSeconds: number, loader: () => P
         // request until it succeeds. Some loaders are expensive — the whale board
         // opens 40 accounts, and every widget poll and tab focus would repeat that
         // for as long as the upstream stayed down. Recovery is delayed by seconds.
-        store.set(key, { ...hit, expires: now + Math.min(ttlSeconds, 30) * 1000 });
+        // Counted from the failure, not the start: an ECB load can take 45s to fail,
+        // which used `now`'s whole 30s before the hold began.
+        store.set(key, { ...hit, expires: Date.now() + Math.min(ttlSeconds, 30) * 1000 });
         return hit.stale as T;
       }
       throw err;

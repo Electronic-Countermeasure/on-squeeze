@@ -1,4 +1,4 @@
-import { fetchJson } from "@/lib/http";
+import { cached, fetchJson } from "@/lib/http";
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
@@ -35,11 +35,11 @@ function quoteFrom(symbol: string, name: string, candles: Candle[]): Quote {
   };
 }
 
-async function text(url: string): Promise<string> {
+async function text(url: string, timeoutMs = 25_000): Promise<string> {
   const res = await fetch(url, {
     cache: "no-store",
     headers: { "User-Agent": UA, Accept: "text/csv,text/plain,*/*" },
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} :: ${url}`);
   return res.text();
@@ -184,26 +184,58 @@ export function tenorSeries(curve: YieldCurve[], tenor: string): Candle[] {
 
 // ---------------------------------------------------------------- ECB FX
 
-/** ECB reference rates are quoted per euro; everything else is derived from them. */
+const ECB_CURRENCIES = ["USD", "JPY", "CNY", "GBP", "CAD", "SEK", "CHF"];
+
+/**
+ * ECB reference rates, quoted per euro, for every currency derived from them, in ONE
+ * request per window. The tab used to send eleven at once (the dollar four times) and
+ * the ECB answered most of the burst with 503s; it sometimes refuses a single request
+ * too, so a 5xx is retried twice. Rates publish once a day, so they are cached an hour,
+ * and `cached()` keeps the last good set through a later outage.
+ */
+function ecbRates(days: number): Promise<Map<string, Map<string, number>>> {
+  return cached(`ecb:${days}`, 3600, async () => {
+    const start = isoDay(new Date(Date.now() - days * 86400_000));
+    const url = `https://data-api.ecb.europa.eu/service/data/EXR/D.${ECB_CURRENCIES.join("+")}.EUR.SP00.A?format=csvdata&detail=dataonly&startPeriod=${start}`;
+    let csv = "";
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // The ECB has taken 29s to answer one small request, so it gets longer than the usual 25.
+        csv = await text(url, 45_000);
+        break;
+      } catch (e) {
+        // Only the ECB's "try again" answers; a timeout already took 45 seconds.
+        if (attempt === 3 || !/^5\d\d/.test((e as Error).message)) throw e;
+        await new Promise((r) => setTimeout(r, 3000 * attempt));
+      }
+    }
+
+    // Windows line endings: with `dataonly` OBS_VALUE is the last column and would read "OBS_VALUE\r".
+    const lines = csv.trim().split(/\r?\n/);
+    const header = lines[0].split(",");
+    const ccyIdx = header.indexOf("CURRENCY");
+    const dateIdx = header.indexOf("TIME_PERIOD");
+    const valueIdx = header.indexOf("OBS_VALUE");
+    if (ccyIdx < 0 || dateIdx < 0 || valueIdx < 0) throw new Error("ecb: unexpected csv shape");
+
+    const rates = new Map<string, Map<string, number>>();
+    for (const line of lines.slice(1)) {
+      const cells = line.split(",");
+      const v = parseFloat(cells[valueIdx]);
+      if (!cells[dateIdx] || !Number.isFinite(v)) continue;
+      if (!rates.has(cells[ccyIdx])) rates.set(cells[ccyIdx], new Map());
+      rates.get(cells[ccyIdx])!.set(cells[dateIdx], v);
+    }
+    // A reply missing any currency fails, so the last good full set is served instead of
+    // a blank tile being kept for an hour.
+    const absent = ECB_CURRENCIES.filter((c) => !rates.has(c));
+    if (absent.length) throw new Error(`ecb: no rates for ${absent.join(", ")}`);
+    return rates;
+  });
+}
+
 async function ecbSeries(currency: string, days: number): Promise<Map<string, number>> {
-  const start = isoDay(new Date(Date.now() - days * 86400_000));
-  const csv = await text(
-    `https://data-api.ecb.europa.eu/service/data/EXR/D.${currency}.EUR.SP00.A?format=csvdata&startPeriod=${start}`,
-  );
-
-  const lines = csv.trim().split("\n");
-  const header = lines[0].split(",");
-  const dateIdx = header.indexOf("TIME_PERIOD");
-  const valueIdx = header.indexOf("OBS_VALUE");
-  if (dateIdx < 0 || valueIdx < 0) throw new Error("ecb: unexpected csv shape");
-
-  const map = new Map<string, number>();
-  for (const line of lines.slice(1)) {
-    const cells = line.split(",");
-    const v = parseFloat(cells[valueIdx]);
-    if (cells[dateIdx] && Number.isFinite(v)) map.set(cells[dateIdx], v);
-  }
-  return map;
+  return (await ecbRates(days)).get(currency) ?? new Map();
 }
 
 /** USD/XXX, derived as (XXX per EUR) / (USD per EUR). */
